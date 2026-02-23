@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>10分钟专注</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: rgba(255,255,255,0.06);
+      --text: rgba(255,255,255,0.92);
+      --muted: rgba(255,255,255,0.60);
+      --border: rgba(255,255,255,0.12);
+      --glow: rgba(0,255,170,0.25);
+      --danger: #ff2d55;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(800px 500px at 50% 20%, rgba(0,255,170,0.10), transparent 55%),
+                  radial-gradient(700px 500px at 70% 80%, rgba(120,90,255,0.10), transparent 55%),
+                  var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .card {
+      width: min(520px, 92vw);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 26px 22px;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.04) inset, 0 12px 40px rgba(0,0,0,0.35);
+      backdrop-filter: blur(10px);
+      text-align: center;
+    }
+
+    .title {
+      font-size: 18px;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin: 0 0 10px;
+    }
+
+    .time {
+      font-size: 84px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      margin: 12px 0 8px;
+      text-shadow: 0 0 18px var(--glow);
+      transition: transform 120ms ease, color 120ms ease;
+    }
+
+    .sub {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    button {
+      font-size: 18px;
+      padding: 12px 18px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 120ms ease, background 120ms ease, border 120ms ease;
+    }
+
+    button:hover { transform: translateY(-1px); background: rgba(255,255,255,0.10); }
+    button:active { transform: translateY(0px); }
+
+    .status {
+      margin-top: 14px;
+      font-size: 16px;
+      color: var(--muted);
+      min-height: 22px;
+    }
+
+    /* 最后10秒：红色闪烁 */
+    .danger {
+      color: var(--danger);
+      text-shadow: 0 0 16px rgba(255,45,85,0.35);
+    }
+    .flash {
+      animation: flash 0.5s infinite steps(1, end);
+    }
+    @keyframes flash {
+      50% { transform: scale(1.02); filter: brightness(1.25); }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="card">
+    <p class="title">专注模式</p>
+    <div id="time" class="time">10:00</div>
+    <p class="sub">点击开始后不能暂停，直到结束</p>
+    <button id="startBtn">开始</button>
+    <div id="status" class="status"></div>
+  </div>
+
+  <script>
+    const TOTAL_SECONDS = 10*60;
+
+    let seconds = TOTAL_SECONDS;
+    let timerId = null;
+
+    const timeEl = document.getElementById("time");
+    const startBtn = document.getElementById("startBtn");
+    const statusEl = document.getElementById("status");
+
+    // 让声音能响：必须在“用户点击”后创建 AudioContext
+    let audioCtx = null;
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      let s = sec % 60;
+      if (s < 10) s = "0" + s;
+      return m + ":" + s;
+    }
+
+    function render() {
+      timeEl.innerText = formatTime(seconds);
+
+      // 最后10秒：红色 + 闪烁
+      if (seconds <= 10 && seconds > 0) {
+        timeEl.classList.add("danger", "flash");
+      } else {
+        timeEl.classList.remove("danger", "flash");
+      }
+    }
+
+    function beep(freq = 880, durationMs = 120) {
+      if (!audioCtx) return;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = "sine";
+      osc.frequency.value = freq;
+
+      // 音量：很小就够了
+      gain.gain.value = 0.04;
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      const now = audioCtx.currentTime;
+      osc.start(now);
+      osc.stop(now + durationMs / 1000);
+    }
+
+    function startCountdown() {
+      // 防止重复开始
+      if (timerId !== null) return;
+
+      // 初始化音频（必须在点击后）
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+
+      startBtn.style.display = "none";
+      statusEl.innerText = "倒计时开始…";
+
+      render();
+
+      timerId = setInterval(() => {
+        seconds--;
+        render();
+
+        // 最后5秒：每秒“滴”一声（5,4,3,2,1）
+        if (seconds <= 5 && seconds > 0) {
+          beep(880, 140);
+          statusEl.innerText = "最后 " + seconds + " 秒";
+        }
+
+        if (seconds <= 0) {
+          seconds = 0;
+          render();
+          clearInterval(timerId);
+          timerId = null;
+
+          // 结束音：稍微长一点
+          beep(660, 300);
+          statusEl.innerText = "完成！✅";
+          timeEl.classList.remove("flash");
+        }
+      }, 1000);
+    }
+
+    startBtn.onclick = startCountdown;
+    render();
+  </script>
+</body>
+</html>
