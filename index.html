@@ -69,7 +69,6 @@
       color: var(--text);
       cursor: pointer;
       transition: transform 120ms ease, background 120ms ease, border 120ms ease;
-      margin: 0 6px;
     }
 
     button:hover { transform: translateY(-1px); background: rgba(255,255,255,0.10); }
@@ -93,13 +92,6 @@
     @keyframes flash {
       50% { transform: scale(1.02); filter: brightness(1.25); }
     }
-
-    .button-group {
-      display: flex;
-      justify-content: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
   </style>
 </head>
 
@@ -108,10 +100,7 @@
     <p class="title">专注模式</p>
     <div id="time" class="time">10:00</div>
     <p class="sub">点击开始后不能暂停，直到结束</p>
-    <div class="button-group">
-      <button id="startBtn">开始</button>
-      <button id="resetBtn" style="display:none;">重置</button>
-    </div>
+    <button id="startBtn">开始</button>
     <div id="status" class="status"></div>
   </div>
 
@@ -126,7 +115,6 @@
 
     const timeEl = document.getElementById("time");
     const startBtn = document.getElementById("startBtn");
-    const resetBtn = document.getElementById("resetBtn");
     const statusEl = document.getElementById("status");
 
     // 让声音能响：必须在"用户点击"后创建 AudioContext
@@ -232,7 +220,6 @@
       isRunning = true;
       startTime = Date.now();
       startBtn.style.display = "none";
-      resetBtn.style.display = "inline-block";
       statusEl.innerText = "倒计时开始…";
 
       render();
@@ -262,20 +249,10 @@
           timeEl.classList.remove("flash");
           
           startBtn.style.display = "inline-block";
-          resetBtn.style.display = "inline-block";
           
           clearState();
         }
       }, 1000);
-    }
-
-    function resetTimer() {
-      clearInterval(timerId);
-      clearState();
-      render();
-      startBtn.style.display = "inline-block";
-      resetBtn.style.display = "none";
-      statusEl.innerText = "";
     }
 
     // 页面加载时恢复状态
@@ -283,7 +260,6 @@
       if (restoreState()) {
         // 恢复了运行状态，继续倒计时
         startBtn.style.display = "none";
-        resetBtn.style.display = "inline-block";
         render();
         
         // 继续倒计时
@@ -309,7 +285,6 @@
             timeEl.classList.remove("flash");
             
             startBtn.style.display = "inline-block";
-            resetBtn.style.display = "inline-block";
             
             clearState();
           }
@@ -320,7 +295,6 @@
     });
 
     startBtn.onclick = startCountdown;
-    resetBtn.onclick = resetTimer;
   </script>
 </body>
 
