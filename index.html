@@ -69,6 +69,7 @@
       color: var(--text);
       cursor: pointer;
       transition: transform 120ms ease, background 120ms ease, border 120ms ease;
+      margin: 0 6px;
     }
 
     button:hover { transform: translateY(-1px); background: rgba(255,255,255,0.10); }
@@ -92,6 +93,13 @@
     @keyframes flash {
       50% { transform: scale(1.02); filter: brightness(1.25); }
     }
+
+    .button-group {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
   </style>
 </head>
 
@@ -100,21 +108,28 @@
     <p class="title">专注模式</p>
     <div id="time" class="time">10:00</div>
     <p class="sub">点击开始后不能暂停，直到结束</p>
-    <button id="startBtn">开始</button>
+    <div class="button-group">
+      <button id="startBtn">开始</button>
+      <button id="resetBtn" style="display:none;">重置</button>
+    </div>
     <div id="status" class="status"></div>
   </div>
 
   <script>
     const TOTAL_SECONDS = 10*60;
+    const STORAGE_KEY = 'focusTimer';
 
     let seconds = TOTAL_SECONDS;
     let timerId = null;
+    let startTime = null;
+    let isRunning = false;
 
     const timeEl = document.getElementById("time");
     const startBtn = document.getElementById("startBtn");
+    const resetBtn = document.getElementById("resetBtn");
     const statusEl = document.getElementById("status");
 
-    // 让声音能响：必须在“用户点击”后创建 AudioContext
+    // 让声音能响：必须在"用户点击"后创建 AudioContext
     let audioCtx = null;
 
     function formatTime(sec) {
@@ -155,6 +170,56 @@
       osc.stop(now + durationMs / 1000);
     }
 
+    // 保存状态到 localStorage
+    function saveState() {
+      const state = {
+        seconds: seconds,
+        isRunning: isRunning,
+        startTime: startTime
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    // 从 localStorage 恢复状态
+    function restoreState() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (!saved) return false;
+
+      try {
+        const state = JSON.parse(saved);
+        
+        // 如果之前在运行，计算经过的时间
+        if (state.isRunning && state.startTime) {
+          const elapsedSeconds = Math.floor((Date.now() - state.startTime) / 1000);
+          seconds = Math.max(0, state.seconds - elapsedSeconds);
+          
+          // 如果已经结束，清除状态
+          if (seconds <= 0) {
+            clearState();
+            return false;
+          }
+          
+          // 恢复运行状态
+          isRunning = true;
+          startTime = state.startTime;
+          return true;
+        }
+      } catch (e) {
+        console.error('恢复状态失败:', e);
+      }
+      
+      return false;
+    }
+
+    // 清除状态
+    function clearState() {
+      localStorage.removeItem(STORAGE_KEY);
+      seconds = TOTAL_SECONDS;
+      isRunning = false;
+      startTime = null;
+      timerId = null;
+    }
+
     function startCountdown() {
       // 防止重复开始
       if (timerId !== null) return;
@@ -164,16 +229,21 @@
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       }
 
+      isRunning = true;
+      startTime = Date.now();
       startBtn.style.display = "none";
+      resetBtn.style.display = "inline-block";
       statusEl.innerText = "倒计时开始…";
 
       render();
+      saveState();
 
       timerId = setInterval(() => {
         seconds--;
         render();
+        saveState();
 
-        // 最后5秒：每秒“滴”一声（5,4,3,2,1）
+        // 最后5秒：每秒"滴"一声（5,4,3,2,1）
         if (seconds <= 5 && seconds > 0) {
           beep(880, 140);
           statusEl.innerText = "最后 " + seconds + " 秒";
@@ -184,17 +254,73 @@
           render();
           clearInterval(timerId);
           timerId = null;
+          isRunning = false;
 
           // 结束音：稍微长一点
           beep(660, 300);
           statusEl.innerText = "完成！✅";
           timeEl.classList.remove("flash");
+          
+          startBtn.style.display = "inline-block";
+          resetBtn.style.display = "inline-block";
+          
+          clearState();
         }
       }, 1000);
     }
 
+    function resetTimer() {
+      clearInterval(timerId);
+      clearState();
+      render();
+      startBtn.style.display = "inline-block";
+      resetBtn.style.display = "none";
+      statusEl.innerText = "";
+    }
+
+    // 页面加载时恢复状态
+    window.addEventListener('load', () => {
+      if (restoreState()) {
+        // 恢复了运行状态，继续倒计时
+        startBtn.style.display = "none";
+        resetBtn.style.display = "inline-block";
+        render();
+        
+        // 继续倒计时
+        timerId = setInterval(() => {
+          seconds--;
+          render();
+          saveState();
+
+          if (seconds <= 5 && seconds > 0) {
+            beep(880, 140);
+            statusEl.innerText = "最后 " + seconds + " 秒";
+          }
+
+          if (seconds <= 0) {
+            seconds = 0;
+            render();
+            clearInterval(timerId);
+            timerId = null;
+            isRunning = false;
+
+            beep(660, 300);
+            statusEl.innerText = "完成！✅";
+            timeEl.classList.remove("flash");
+            
+            startBtn.style.display = "inline-block";
+            resetBtn.style.display = "inline-block";
+            
+            clearState();
+          }
+        }, 1000);
+      } else {
+        render();
+      }
+    });
+
     startBtn.onclick = startCountdown;
-    render();
+    resetBtn.onclick = resetTimer;
   </script>
 </body>
 
